@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Boutique RP - Commandes Privées</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #424242; color: white; padding: 20px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 800px; background: #333; border: 1px solid #555; padding: 25px; border-radius: 10px; }
+        h2, h3 { border-bottom: 2px solid #4CAF50; padding-bottom: 10px; }
+        
+        /* Articles */
+        .item { display: flex; justify-content: space-between; padding: 15px; border-bottom: 1px solid #444; background: rgba(255,255,255,0.03); margin-bottom: 8px; border-radius: 5px; }
+        .price-tag { color: #4CAF50; font-weight: bold; }
+        
+        /* Boutons */
+        button { cursor: pointer; background: #4CAF50; color: white; border: none; padding: 10px 15px; font-weight: bold; border-radius: 4px; transition: 0.2s; }
+        button:hover { background: #45a049; }
+        .btn-add { background: #2196F3; }
+        .btn-logout { background: #d32f2f; margin-top: 10px; }
+
+        input, select { padding: 10px; margin: 5px 0; width: 100%; border-radius: 4px; border: 1px solid #555; background: white; color: black; }
+        
+        .hidden { display: none !important; }
+        
+        /* Commandes */
+        .commande-card { background: #2b2b2b; border-left: 5px solid #4CAF50; padding: 15px; margin: 10px 0; border-radius: 4px; }
+        .badge { padding: 5px 10px; border-radius: 4px; font-size: 0.8em; font-weight: bold; }
+        .statut-attente { background: #ff9800; color: #000; }
+        .statut-prep { background: #2196F3; color: #fff; }
+        .statut-pret { background: #4CAF50; color: #fff; }
+        .statut-indispo { background: #f44336; color: #fff; }
+        
+        .session-info { background: #444; padding: 10px; border-radius: 5px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #4CAF50;}
+    </style>
+</head>
+<body>
+
+<div class="container">
+    
+    <div id="vue-client">
+        <div id="session-privee" class="hidden">
+            <div class="session-info">
+                <span>Connecté en tant que : <strong id="display-nom-rp"></strong></span>
+                <button onclick="quitterSession()" style="padding: 5px 10px; font-size: 0.8em; background: #666;">Changer de nom</button>
+            </div>
+        </div>
+
+        <h2>🛒 Catalogue Boutique</h2>
+        <div id="catalogue"></div>
+
+        <div id="zone-commande">
+            <h3>📝 Passer une commande</h3>
+            <div id="panier-liste" style="background:#222; padding:10px; margin-bottom:10px; border-radius:5px;">Panier vide.</div>
+            
+            <div id="input-nom-container">
+                <input type="text" id="nom-rp" placeholder="Entrez votre Nom Prénom RP">
+            </div>
+            
+            <button onclick="validerCommande()" style="width:100%">Confirmer la commande</button>
+        </div>
+
+        <h3>🕒 Mes Commandes Personnelles</h3>
+        <div id="suivi-commandes">Veuillez commander pour voir vos suivis.</div>
+        
+        <button onclick="afficherLogin()" style="margin-top:60px; background:transparent; border: 1px solid #555; width:100%; font-size:0.8em; color: #888;">Accès Staff</button>
+    </div>
+
+    <div id="vue-login" class="hidden">
+        <h3>🔑 Connexion Administrateur</h3>
+        <input type="password" id="input-password" placeholder="Code secret">
+        <button onclick="tenterConnexion()" style="width:100%">Valider</button>
+        <button onclick="retourClient()" style="background:#555; width:100%; margin-top:10px;">Retour</button>
+    </div>
+
+    <div id="vue-admin" class="hidden">
+        <h2>🛠️ Panel Administration</h2>
+        <button onclick="retourClient()" class="btn-logout">Déconnexion Staff</button>
+
+        <h3>📦 Toutes les Commandes Client</h3>
+        <div id="admin-commandes"></div>
+
+        <h3>📦 Gestion du Catalogue</h3>
+        <input type="text" id="add-nom" placeholder="Nom de l'objet">
+        <input type="number" id="add-prix" placeholder="Prix">
+        <button onclick="ajouterArticle()" style="width:100%">Ajouter l'article</button>
+        <hr>
+        <select id="select-supprimer"></select>
+        <button onclick="supprimerArticle()" class="btn-logout" style="width:100%">Supprimer l'article</button>
+    </div>
+
+</div>
+
+<script>
+    let articles = [
+        { id: 1, nom: "Kit de Réparation", prix: 100 },
+        { id: 2, nom: "Radio Fréquence", prix: 250 }
+    ];
+    let panier = [];
+    let commandes = [];
+    let nomSessionClient = ""; // Stocke le nom du client actuel
+    const SECRET = "RECCAR";
+
+    // --- NAVIGATION ---
+    function afficherLogin() {
+        document.getElementById('vue-client').classList.add('hidden');
+        document.getElementById('vue-login').classList.remove('hidden');
+    }
+
+    function retourClient() {
+        document.getElementById('vue-login').classList.add('hidden');
+        document.getElementById('vue-admin').classList.add('hidden');
+        document.getElementById('vue-client').classList.remove('hidden');
+        majInterface();
+    }
+
+    function tenterConnexion() {
+        if (document.getElementById('input-password').value === SECRET) {
+            document.getElementById('vue-login').classList.add('hidden');
+            document.getElementById('vue-admin').classList.remove('hidden');
+            document.getElementById('input-password').value = "";
+            majInterface();
+        } else { alert("Code incorrect !"); }
+    }
+
+    function quitterSession() {
+        nomSessionClient = "";
+        document.getElementById('session-privee').classList.add('hidden');
+        document.getElementById('input-nom-container').classList.remove('hidden');
+        majInterface();
+    }
+
+    // --- LOGIQUE METIER ---
+    function majInterface() {
+        // Catalogue
+        const cat = document.getElementById('catalogue');
+        const sel = document.getElementById('select-supprimer');
+        cat.innerHTML = ""; sel.innerHTML = "";
+        articles.forEach(a => {
+            cat.innerHTML += `<div class="item"><span>${a.nom}</span> <div><span class="price-tag">${a.prix}€</span> <button class="btn-add" onclick="ajouterAuPanier(${a.id})">+</button></div></div>`;
+            sel.innerHTML += `<option value="${a.id}">${a.nom}</option>`;
+        });
+
+        // Suivi Client (FILTRÉ par Nom RP)
+        const suivi = document.getElementById('suivi-commandes');
+        if (nomSessionClient === "") {
+            suivi.innerHTML = "Entrez votre nom et commandez pour voir votre suivi.";
+        } else {
+            const mesCommandes = commandes.filter(c => c.client.toLowerCase() === nomSessionClient.toLowerCase());
+            suivi.innerHTML = mesCommandes.map(c => `
+                <div class="item">
+                    <span>Commande #${c.id.toString().slice(-3)}</span> 
+                    <span class="badge statut-${c.statusClass}">${c.status}</span>
+                </div>
+            `).join('') || "Aucune commande pour ce nom.";
+        }
+
+        // Vue Admin (VOIT TOUT + NOM RP)
+        const adm = document.getElementById('admin-commandes');
+        adm.innerHTML = commandes.map(c => `
+            <div class="commande-card">
+                <strong>CLIENT RP : ${c.client.toUpperCase()}</strong><br>
+                <span>Articles: ${c.items.join(', ')} (${c.total}€)</span><br>
+                <select onchange="changerStatut(${c.id}, this.value)" style="margin-top:10px;">
+                    <option value="">Statut : ${c.status}</option>
+                    <option value="En préparation">🛠️ En préparation</option>
+                    <option value="Prête">✅ Prête</option>
+                    <option value="Indisponible">❌ Indisponible</option>
+                </select>
+                <button onclick="supprimerCommande(${c.id})" style="background:none; color:#ff4444; font-size:0.7em; border:none; padding:0; margin-left:10px; cursor:pointer;">[Supprimer l'archive]</button>
+            </div>
+        `).join('') || "Aucune commande en attente.";
+    }
+
+    function ajouterAuPanier(id) {
+        const a = articles.find(i => i.id === id);
+        panier.push(a);
+        const liste = document.getElementById('panier-liste');
+        liste.innerHTML = panier.map(p => `• ${p.nom}`).join('<br>') + `<br><strong>Total: ${panier.reduce((s,i)=>s+i.prix,0)}€</strong>`;
+    }
+
+    function validerCommande() {
+        let nomInput = document.getElementById('nom-rp').value;
+        
+        // Si une session est déjà active, on utilise ce nom, sinon on prend l'input
+        let nomFinal = nomSessionClient !== "" ? nomSessionClient : nomInput;
+
+        if(!nomFinal || panier.length === 0) return alert("Veuillez entrer votre nom RP et ajouter des articles !");
+        
+        // Activer la session
+        nomSessionClient = nomFinal;
+        document.getElementById('display-nom-rp').innerText = nomSessionClient;
+        document.getElementById('session-privee').classList.remove('hidden');
+        document.getElementById('input-nom-container').classList.add('hidden');
+
+        commandes.push({
+            id: Date.now(),
+            client: nomFinal,
+            items: panier.map(p => p.nom),
+            total: panier.reduce((s,i)=>s+i.prix,0),
+            status: "En attente",
+            statusClass: "attente"
+        });
+
+        panier = [];
+        document.getElementById('nom-rp').value = "";
+        document.getElementById('panier-liste').innerHTML = "Panier vide.";
+        majInterface();
+        alert("Commande envoyée avec succès !");
+    }
+
+    // --- FONCTIONS ADMIN ---
+    function changerStatut(id, val) {
+        if(!val) return;
+        const c = commandes.find(cmd => cmd.id === id);
+        c.status = val;
+        c.statusClass = val === "En préparation" ? "prep" : (val === "Prête" ? "pret" : "indispo");
+        majInterface();
+    }
+
+    function supprimerCommande(id) {
+        commandes = commandes.filter(c => c.id !== id);
+        majInterface();
+    }
+
+    function ajouterArticle() {
+        const n = document.getElementById('add-nom').value;
+        const p = document.getElementById('add-prix').value;
+        if(n && p) { articles.push({id: Date.now(), nom: n, prix: parseInt(p)}); majInterface(); }
+    }
+
+    function supprimerArticle() {
+        const id = document.getElementById('select-supprimer').value;
+        articles = articles.filter(a => a.id != id);
+        majInterface();
+    }
+
+    majInterface();
+</script>
+
+</body>
+</html>
